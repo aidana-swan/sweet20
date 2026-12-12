@@ -294,7 +294,7 @@
       <button class="btn ghost" id="voteSkip">никого не выгоняем</button>
     </div>
 
-    <div class="label">игроки · нажми, чтобы отметить выбывшую</div>
+    <div class="label">игроки · нажми, чтобы отметить выбывших</div>
     <div class="panel" style="padding:8px 18px"><ul class="plist" id="plist"></ul></div>
 
     <div class="label">история</div>
@@ -307,7 +307,7 @@
 
 <script>
 (function(){
-  var PEOPLE = ["Aidana","Gulkair","Geshulik","Malikisa","Ayanka","Sezya","Aybesha","Begasha","Tallulah","Amal","Sati","Zhanyl","Deniz"];
+  var PEOPLE = ["Фатима","Кутман","Асенат","Элнурдан","Аяна","Аянка","Тахмина","Динара","Нурайым","Жаныбек"];
   var A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
   var ART = {
@@ -317,10 +317,10 @@
     citizen:'<svg viewBox="0 0 130 100"><use href="#swanLine"/></svg>'
   };
   var ROLES = {
-    mafia:{en:"Mafia",ru:"мафия",desc:"Ночью вместе с другой мафией выбираешь жертву. Днём ты сама невинность.",dark:true},
+    mafia:{en:"Mafia",ru:"мафия",desc:"Ночью вместе с другой мафией выбираешь жертву. Днём делай невинное лицо.",dark:true},
     doctor:{en:"Doctor",ru:"доктор",desc:"Каждую ночь можешь спасти одного человека от мафии."},
     commissar:{en:"Commissar",ru:"комиссар",desc:"Каждую ночь проверяешь одного игрока: мафия или нет."},
-    citizen:{en:"Citizen",ru:"мирная жительница",desc:"Ищи мафию, спорь, голосуй и не дай себя обмануть."}
+    citizen:{en:"Citizen",ru:"мирный житель",desc:"Ищи мафию, спорь, голосуй и не дай себя обмануть."}
   };
 
   // background swans
@@ -476,7 +476,7 @@
     var al=aliveHolders(role), off=al.length===0;
     var who=hs.map(function(p){return alive(p)?p:"<s>"+p+"</s>"}).join(", ");
     var h='<div class="cell '+(role==="mafia"?"mafia":"")+(off?" off":"")+'"><div class="cell-top"><div class="cell-role">'+title+'</div><div class="cell-who">'+who+'</div></div>';
-    if(off){ return h+'<div class="cell-act">выбыла, этот шаг пропускаем</div></div>'; }
+    if(off){ return h+'<div class="cell-act">выбыли, этот шаг пропускаем</div></div>'; }
     h+='<div class="cell-act">'+act+'</div><div class="chips2">';
     st.players.filter(alive).forEach(function(p){
       var dis=false, why="";
@@ -524,13 +524,13 @@
     var wb=document.getElementById("winBox");
     if(over){
       wb.classList.remove("hidden");
-      wb.innerHTML = st.winner==="city" ? '<span class="big">Город победил</span><p>Вся мафия раскрыта. Мирные жительницы, вы прекрасны 🤍</p>' : '<span class="big">Мафия победила</span><p>Мафия: '+nameList(holders("mafia"))+'. Город так и не догадался…</p>';
+      wb.innerHTML = st.winner==="city" ? '<span class="big">Город победил</span><p>Вся мафия раскрыта. Мирные жители, вы прекрасны 🤍</p>' : '<span class="big">Мафия победила</span><p>Мафия: '+nameList(holders("mafia"))+'. Город так и не догадался…</p>';
     } else wb.classList.add("hidden");
 
     var order={mafia:0,commissar:1,doctor:2,citizen:3};
     var pl=st.players.slice().sort(function(a,b){return order[st.roles[a]]-order[st.roles[b]]});
     document.getElementById("plist").innerHTML=pl.map(function(p){var r=st.roles[p];
-      return '<li data-p="'+p+'" class="'+(alive(p)?"":"dead")+'"><span class="pn" style="font-style:normal;color:var(--ink);font-size:18px">'+p+'</span><span class="'+(r==="mafia"?"r-mafia":"")+'">'+ROLES[r].ru+(alive(p)?"":" · выбыла")+'</span></li>'}).join("");
+      return '<li data-p="'+p+'" class="'+(alive(p)?"":"dead")+'"><span class="pn" style="font-style:normal;color:var(--ink);font-size:18px">'+p+'</span><span class="'+(r==="mafia"?"r-mafia":"")+'">'+ROLES[r].ru+(alive(p)?"":" · выбыл(а)")+'</span></li>'}).join("");
     document.getElementById("log").innerHTML=st.log.map(function(l){return "<li>"+l+"</li>"}).join("");
     document.getElementById("logEmpty").classList.toggle("hidden",st.log.length>0);
   }
@@ -543,7 +543,7 @@
   document.getElementById("plist").addEventListener("click",function(e){
     var li=e.target.closest("li"); if(!li||st.phase==="over") return;
     var p=li.getAttribute("data-p"); st.dead[p]=!st.dead[p];
-    st.log.push(st.dead[p] ? "<b>Ведущая</b> отметила: "+p+" выбыла" : "<b>Ведущая</b> вернула в игру: "+p);
+    st.log.push(st.dead[p] ? "<b>Ведущая</b> отметила: выбывает "+p : "<b>Ведущая</b> вернула в игру: "+p);
     ["mafia","doctor","commissar"].forEach(function(r){ if(st.pick[r] && !alive(st.pick[r])) st.pick[r]=null });
     if(st.dayPick && !alive(st.dayPick)) st.dayPick=null;
     var w=checkWin(); if(w){st.winner=w;st.phase="over"}
@@ -554,12 +554,12 @@
     if(need.length){ document.getElementById("nightErr").textContent="Ещё не отмечен выбор: "+need.join(", "); return; }
     var kill=st.pick.mafia, heal=st.pick.doctor, chk=st.pick.commissar;
     var parts=["<b>Ночь "+st.round+".</b>"];
-    if(kill) parts.push("Мафия выбрала "+kill+".");
-    if(heal) parts.push("Доктор спасала "+heal+".");
-    if(chk) parts.push("Комиссар проверила "+chk+" ("+(st.roles[chk]==="mafia"?"мафия":"не мафия")+").");
+    if(kill) parts.push("Мафия: "+kill+".");
+    if(heal) parts.push("Доктор: "+heal+".");
+    if(chk) parts.push("Комиссар: "+chk+" ("+(st.roles[chk]==="mafia"?"мафия":"не мафия")+").");
     var saved = kill && kill===heal;
-    if(kill && !saved){ st.dead[kill]=true; parts.push("Погибла "+kill+"."); st.morning='<span class="big">Доброе утро</span>Этой ночью город потерял <b>'+kill+'</b>.<br><i style="color:var(--muted)">Она молча показывает свою карту.</i>'; }
-    else if(saved){ parts.push("Доктор её спасла!"); st.morning='<span class="big">Доброе утро</span>Этой ночью мафия вышла на охоту, но доктор успела. <b>Все живы</b> 🤍'; }
+    if(kill && !saved){ st.dead[kill]=true; parts.push("Убит(а): "+kill+"."); st.morning='<span class="big">Доброе утро</span>Этой ночью город потерял <b>'+kill+'</b>.<br><i style="color:var(--muted)">Игрок молча показывает свою карту.</i>'; }
+    else if(saved){ parts.push("Доктор успел(а) спасти!"); st.morning='<span class="big">Доброе утро</span>Этой ночью мафия вышла на охоту, но доктор успела. <b>Все живы</b> 🤍'; }
     else { st.morning='<span class="big">Доброе утро</span>Этой ночью никто не погиб.'; }
     if(heal){ if(st.roles[heal]==="doctor") st.selfUsed=true; st.lastHeal=heal; }
     if(aliveHolders("doctor").length===0 && !heal) st.lastHeal=null;
@@ -569,7 +569,7 @@
     saveSt(); renderAdmin(); window.scrollTo(0,0);
   });
   function endDay(p){
-    if(p){ st.dead[p]=true; st.log.push("<b>День "+st.round+".</b> Город выгнал "+p+" ("+ROLES[st.roles[p]].ru+")."); }
+    if(p){ st.dead[p]=true; st.log.push("<b>День "+st.round+".</b> Выгнали: "+p+" ("+ROLES[st.roles[p]].ru+")."); }
     else st.log.push("<b>День "+st.round+".</b> Никого не выгнали.");
     st.dayPick=null; st.round++;
     var w=checkWin(); if(w){st.winner=w;st.phase="over"} else st.phase="night";
