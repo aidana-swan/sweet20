@@ -153,6 +153,10 @@
   .win{background:linear-gradient(170deg,#3a5069,var(--navy));color:#f3f6fa;border-radius:20px;padding:24px;text-align:center;max-width:330px;margin:16px auto 0;width:100%}
   .win .big{font-family:"Pinyon Script",cursive;font-size:46px;line-height:1.1;color:#dfe9f3;display:block}
   .win p{font-style:italic;opacity:.85;font-size:17px;margin-top:6px}
+  .names.nums{grid-template-columns:repeat(4,1fr);gap:8px}
+  .names.nums .name{padding:12px 0;font-size:21px}
+  .names-in{display:block;width:100%;max-width:320px;margin:12px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);
+    padding:12px 14px;font-family:"Cormorant Garamond",serif;font-size:17px;line-height:1.5;color:var(--ink);outline:none;resize:vertical}
 </style>
 </head>
 <body>
@@ -205,10 +209,10 @@
   <!-- PLAYER: NAME -->
   <section class="screen" id="s-name">
     <div class="kicker" style="margin-top:10px">шаг 2 из 2</div>
-    <h2>Кто ты?</h2>
-    <p class="sub">Выбери своё имя, чтобы зарегистрироваться</p>
+    <h2>Твой номер</h2>
+    <p class="sub">Выбери номер, который тебе дала ведущая</p>
     <div style="height:22px"></div>
-    <div class="names" id="playerNames"></div>
+    <div class="names nums" id="playerNames"></div>
     <button class="btn" id="nameGo" disabled>это я</button>
     <button class="link" data-go="s-code">назад</button>
   </section>
@@ -233,16 +237,18 @@
   <section class="screen" id="s-host">
     <div class="kicker" style="margin-top:10px">для ведущей</div>
     <h2>Новая игра</h2>
-    <p class="sub">Отметь, кто играет сегодня</p>
-    <div style="height:18px"></div>
-    <div class="names" id="hostNames"></div>
-    <div class="label">роли</div>
+    <p class="sub">Каждый игрок получит номер по кругу стола</p>
+    <div class="label">игроки и роли</div>
     <div class="panel" style="padding:6px 20px">
+      <div class="row">Игроков <div class="step"><button id="nMinus">−</button><b id="nCount">20</b><button id="nPlus">+</button></div></div>
       <div class="row">Мафия <div class="step"><button id="mMinus">−</button><b id="mCount">3</b><button id="mPlus">+</button></div></div>
       <div class="row">Доктор <button class="toggle on" id="tDoc" aria-label="Доктор"></button></div>
       <div class="row">Комиссар <button class="toggle on" id="tCom" aria-label="Комиссар"></button></div>
     </div>
     <div class="summary" id="summary"></div>
+    <div class="label">имена по номерам · необязательно</div>
+    <p class="sub" style="font-size:15px">Видишь их только ты. Одно имя на строку: первая строка это №1, вторая №2 и так далее</p>
+    <textarea class="names-in" id="namesIn" rows="6" placeholder="Фатима&#10;Кутман&#10;Асенат&#10;…"></textarea>
     <button class="btn" id="create">создать игру</button>
     <button class="link" data-go="s-home">назад</button>
   </section>
@@ -307,7 +313,7 @@
 
 <script>
 (function(){
-  var PEOPLE = ["Фатима","Кутман","Асенат","Элнурдан","Аяна","Аянка","Тахмина","Динара","Нурайым","Жаныбек"];
+  
   var A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
   var ART = {
@@ -335,17 +341,17 @@
   function go(id){document.querySelectorAll(".screen").forEach(function(s){s.classList.toggle("on",s.id===id)});window.scrollTo(0,0)}
   document.querySelectorAll("[data-go]").forEach(function(b){b.addEventListener("click",function(){go(b.getAttribute("data-go"))})});
 
-  // ---------- code encoding: 13-bit mask | mafia-1 (2) | doc (1) | com (1) | seed (13) = 30 bits ----------
+  // ---------- code: players (5) | mafia-1 (3) | doc (1) | com (1) | seed (20) = 30 bits ----------
   function encode(g){
-    var n = (g.mask) | ((g.m-1)<<13) | ((g.doc?1:0)<<15) | ((g.com?1:0)<<16) | (g.seed<<17);
+    var n = (g.n) | ((g.m-1)<<5) | ((g.doc?1:0)<<8) | ((g.com?1:0)<<9) | (g.seed<<10);
     var s=""; for(var i=0;i<6;i++){ s = A[n & 31] + s; n = n>>>5; } return s;
   }
   function decode(code){
     code=(code||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
     if(code.length!==6) return null;
     var n=0; for(var i=0;i<6;i++){ var v=A.indexOf(code[i]); if(v<0) return null; n = n*32 + v; }
-    var g={mask:n & 8191, m:((n>>>13)&3)+1, doc:!!((n>>>15)&1), com:!!((n>>>16)&1), seed:(n>>>17)&8191};
-    var players=PEOPLE.filter(function(_,i){return g.mask & (1<<i)});
+    var g={n:n & 31, m:((n>>>5)&7)+1, doc:!!((n>>>8)&1), com:!!((n>>>9)&1), seed:(n>>>10)&1048575};
+    var players=[]; for(var q=1;q<=g.n;q++) players.push(String(q));
     var special=g.m+(g.doc?1:0)+(g.com?1:0);
     if(players.length<4 || special>=players.length) return null;
     g.players=players; return g;
@@ -355,7 +361,7 @@
     var roles=[]; for(var i=0;i<g.m;i++) roles.push("mafia");
     if(g.doc) roles.push("doctor"); if(g.com) roles.push("commissar");
     while(roles.length<g.players.length) roles.push("citizen");
-    var r=rng(g.seed*8191+g.mask+g.m*7+(g.doc?3:0)+(g.com?5:0));
+    var r=rng(g.seed*37+g.n*101+g.m*7+(g.doc?3:0)+(g.com?5:0));
     for(var j=roles.length-1;j>0;j--){var k=Math.floor(r()*(j+1));var t=roles[j];roles[j]=roles[k];roles[k]=t}
     var out={}; g.players.forEach(function(p,i){out[p]=roles[i]}); return out;
   }
@@ -383,7 +389,7 @@
 
   function showCard(){
     var role=assign(game)[me], R=ROLES[role];
-    document.getElementById("whoName").textContent=me;
+    document.getElementById("whoName").textContent="Игрок №"+me;
     var f=document.getElementById("front");
     f.className="face front"+(R.dark?" dark":"");
     f.innerHTML='<span class="corner tl">20</span><span class="corner br">20</span><div class="art" style="color:'+(R.dark?"#dfe9f3":"#7d9fbf")+'">'+ART[role]+'</div><div class="role'+(R.en.length>8?' long':'')+'">'+R.en+'</div><div class="ru">'+R.ru+'</div><div class="desc">'+R.desc+'</div>';
@@ -408,40 +414,39 @@
   document.getElementById("leave").addEventListener("click",function(){sset("mafia",null);codeIn.value="";go("s-home")});
 
   // ---------- host ----------
-  var sel=PEOPLE.map(function(){return true}), mCount=3, doc=true, com=true, hostGame=null;
-  var hostNames=document.getElementById("hostNames");
-  PEOPLE.forEach(function(p,i){
-    var b=document.createElement("button"); b.className="name"; b.textContent=p;
-    b.addEventListener("click",function(){sel[i]=!sel[i];b.classList.toggle("off",!sel[i]);autoMafia();upd()});
-    hostNames.appendChild(b);
-  });
-  function count(){return sel.filter(Boolean).length}
-  function autoMafia(){var n=count(); mCount = n<=6?1 : n<=9?2 : n<=13?3 : 4;}
+  var nPlayers=20, mCount=5, doc=true, com=true, hostGame=null;
+  var namesIn=document.getElementById("namesIn");
+  namesIn.value=sget("mafiaNames")||"";
+  namesIn.addEventListener("input",function(){ sset("mafiaNames",namesIn.value) });
+  function count(){return nPlayers}
+  function autoMafia(){var n=nPlayers; mCount = n<=6?1 : n<=9?2 : n<=12?3 : n<=16?4 : 5;}
+  function label(p){ var nm=(namesIn.value.split("\n")[+p-1]||"").trim(); return "№"+p+(nm?" "+nm:""); }
+  document.getElementById("nMinus").addEventListener("click",function(){if(nPlayers>4){nPlayers--;autoMafia();upd()}});
+  document.getElementById("nPlus").addEventListener("click",function(){if(nPlayers<25){nPlayers++;autoMafia();upd()}});
   function upd(){
     var n=count(), sp=mCount+(doc?1:0)+(com?1:0), cit=n-sp;
-    document.getElementById("mCount").textContent=mCount;
+    document.getElementById("mCount").textContent=mCount; document.getElementById("nCount").textContent=nPlayers;
     document.getElementById("tDoc").classList.toggle("on",doc);
     document.getElementById("tCom").classList.toggle("on",com);
     var ok = n>=4 && cit>=1;
-    document.getElementById("summary").textContent = ok ? (n+" игроков: "+mCount+" мафия"+(doc?", доктор":"")+(com?", комиссар":"")+", мирных "+cit) : "Нужно хотя бы 4 игрока и 1 мирная";
+    document.getElementById("summary").textContent = ok ? (n+" игроков: "+mCount+" мафия"+(doc?", доктор":"")+(com?", комиссар":"")+", мирных "+cit) : "Нужно хотя бы 4 игрока и 1 мирный";
     document.getElementById("create").disabled=!ok;
   }
   document.getElementById("mMinus").addEventListener("click",function(){if(mCount>1){mCount--;upd()}});
-  document.getElementById("mPlus").addEventListener("click",function(){if(mCount<4){mCount++;upd()}});
+  document.getElementById("mPlus").addEventListener("click",function(){if(mCount<8){mCount++;upd()}});
   document.getElementById("tDoc").addEventListener("click",function(){doc=!doc;upd()});
   document.getElementById("tCom").addEventListener("click",function(){com=!com;upd()});
   upd();
 
   function makeGame(){
     st=null; saveSt();
-    var mask=0; sel.forEach(function(s,i){if(s)mask|=1<<i});
-    var seed=Math.floor(Math.random()*8191)+1;
-    hostGame=decode(encode({mask:mask,m:mCount,doc:doc,com:com,seed:seed}));
+    var seed=Math.floor(Math.random()*1048574)+1;
+    hostGame=decode(encode({n:nPlayers,m:mCount,doc:doc,com:com,seed:seed}));
     hostGame.code=encode(hostGame);
     document.getElementById("codeBig").textContent=hostGame.code;
     var roles=assign(hostGame), order={mafia:0,commissar:1,doctor:2,citizen:3};
     var list=hostGame.players.slice().sort(function(a,b){return order[roles[a]]-order[roles[b]]});
-    document.getElementById("rolesList").innerHTML=list.map(function(p){var r=roles[p];return '<li>'+p+' <span class="'+(r==="mafia"?"r-mafia":"")+'">'+ROLES[r].ru+'</span></li>'}).join("");
+    document.getElementById("rolesList").innerHTML=list.map(function(p){var r=roles[p];return '<li>'+label(p)+' <span class="'+(r==="mafia"?"r-mafia":"")+'">'+ROLES[r].ru+'</span></li>'}).join("");
     document.getElementById("rolesPanel").classList.add("hidden");
     document.getElementById("revealRoles").textContent="показать роли (только мне)";
     go("s-game");
@@ -460,7 +465,9 @@
   function holders(role){ return st.players.filter(function(p){return st.roles[p]===role}) }
   function aliveHolders(role){ return holders(role).filter(alive) }
   function startAdmin(){
-    st={code:hostGame.code, players:hostGame.players.slice(), roles:assign(hostGame), dead:{}, round:1, phase:"night",
+    var raw=assign(hostGame), labs={}, rl={};
+    hostGame.players.forEach(function(p){ labs[p]=label(p); rl[labs[p]]=raw[p]; });
+    st={code:hostGame.code, players:hostGame.players.map(function(p){return labs[p]}), roles:rl, dead:{}, round:1, phase:"night",
         pick:{mafia:null,doctor:null,commissar:null}, lastHeal:null, selfUsed:false, log:[], dayPick:null, morning:null, winner:null};
     saveSt(); renderAdmin(); go("s-admin");
   }
